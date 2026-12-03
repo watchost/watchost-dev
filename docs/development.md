@@ -10,10 +10,10 @@
 
 ## 命令行和配置
 
-计划中的调用方式，参数值为示例。
+以下参数值为示例。
 
 ```powershell
-.\desktop-s3-sync.exe sync --bucket my-backups --prefix desktop/pc01/ --region us-east-1
+.\watchost.exe sync --bucket my-backups --prefix desktop/pc01/ --region us-east-1
 ```
 
 | 参数 | 含义 |
@@ -38,11 +38,15 @@
 
 首版每次读取普通文件来计算哈希，进程重启后也能识别已上传的内容。该方案的磁盘读取量与桌面文件总大小相关，远端索引占用与前缀内对象数量相关。首版按一个程序写入一个前缀设计。自动同步通过 Windows 任务计划程序实现。
 
-## 开发顺序
+## 测试与构建
 
-1. 初始化 Go 模块，验证 Windows 桌面路径解析、文件遍历和对象键生成。
-2. 接入 AWS SDK，实现对象列举、元数据比较、上传和退出码。
-3. 构建 `desktop-s3-sync.exe`，在 Windows 10/11 x64 上分别用 AWS S3 和一种兼容服务运行端到端测试。
+依赖 Go 1.26.1 或更新版本。开发环境运行 `go test ./...`。测试使用临时文件与本机模拟 S3 服务。Windows 构建还会运行文件共享锁测试。
+
+GitHub Actions 在推送 `main`、提交拉取请求或手动触发时运行 Windows 测试并构建 x64 程序。下列命令可从 Linux 交叉编译。
+
+```sh
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o watchost.exe .
+```
 
 ## 验收用例
 
