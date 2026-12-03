@@ -32,12 +32,34 @@ jobs:
             Write-Host "::error::$failure"
             exit $testExit
           }
-      - name: Build Windows executable
-        run: go build -trimpath -o watchost.exe .
-      - name: Check executable starts
-        run: .\watchost.exe sync --help
+      - name: Build Windows executables
+        run: |
+          go build -trimpath -tags gui -ldflags '-H=windowsgui' -o watchost.exe .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go build -trimpath -o watchost-cli.exe .
+      - name: Check CLI starts
+        run: .\watchost-cli.exe sync --help
+      - name: Check GUI opens and closes
+        run: |
+          $app = Start-Process .\watchost.exe -PassThru
+          try {
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              $app.Refresh()
+              if ($app.HasExited) { throw "watchost.exe exited with code $($app.ExitCode)" }
+              if ($app.MainWindowTitle -eq 'watchost') { break }
+              Start-Sleep -Milliseconds 500
+            }
+            if ($app.MainWindowTitle -ne 'watchost') { throw "watchost window did not open: $($app.MainWindowTitle)" }
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(5000) -or $app.ExitCode -ne 0) {
+              throw 'watchost window did not close cleanly'
+            }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }
       - uses: actions/upload-artifact@v6
         with:
           name: watchost-windows-amd64
-          path: watchost.exe
+          path: |
+            watchost.exe
+            watchost-cli.exe
           if-no-files-found: error

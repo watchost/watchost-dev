@@ -146,4 +146,16 @@ func TestSyncCommand(t *testing.T) {
 	}
 	lock.Unlock()
 	checkRun(1, "Uploaded: 0 | Unchanged: 0 | Skipped: 0 | Failed: 0")
+
+	lock.Lock()
+	failList = false
+	lock.Unlock()
+	t.Setenv("AWS_ACCESS_KEY_ID", "ignored-key")
+	counts, code, err := syncTarget(t.Context(), syncOptions{
+		Source: source, Bucket: "backups", Prefix: prefix, Endpoint: server.URL, PathStyle: true,
+		AccessKeyID: "test-access-key", SecretAccessKey: "test-secret-key",
+	}, io.Discard)
+	if err != nil || code != 0 || counts == nil || counts.unchanged != 2 {
+		t.Fatalf("explicit credentials: counts = %+v, exit = %d, error = %v", counts, code, err)
+	}
 }

@@ -13,7 +13,7 @@
 以下参数值为示例。
 
 ```powershell
-.\watchost.exe sync --bucket my-backups --prefix desktop/pc01/ --region us-east-1
+.\watchost-cli.exe sync --bucket my-backups --prefix desktop/pc01/ --region us-east-1
 ```
 
 | 参数 | 含义 |
@@ -29,6 +29,8 @@
 
 每次运行输出上传、未变化、跳过和失败的数量。成功返回 `0`，同步未全部完成返回 `1`，参数错误返回 `2`。定时运行时，用和手动同步相同的 Windows 用户创建任务，设置为上次运行结束后才允许再次执行。
 
+图形版使用同一个同步入口。每次点击「开始同步」时，普通设置保存到 `%APPDATA%\watchost\settings.json`。手动输入的访问密钥只传给当次同步的 AWS 客户端，窗口关闭后丢弃。
+
 ## 同步流程
 
 1. 校验源目录、目标桶和前缀。调用 `ListObjectsV2` 分页列举目标前缀下的对象，按对象键和大小建立索引。目标列举失败时结束本次运行。
@@ -42,11 +44,14 @@
 
 依赖 Go 1.26.1 或更新版本。开发环境运行 `go test ./...`。测试使用临时文件与本机模拟 S3 服务。Windows 构建还会运行文件共享锁测试。
 
-GitHub Actions 在推送 `main`、提交拉取请求或手动触发时运行 Windows 测试并构建 x64 程序。下列命令可从 Linux 交叉编译。
+GitHub Actions 在推送 `main`、提交拉取请求或手动触发时运行 Windows 测试，构建 x64 的图形版和命令行版，并验证图形窗口能够打开和关闭。下列命令可从 Linux 交叉编译。
 
 ```sh
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o watchost.exe .
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -tags gui -ldflags '-H=windowsgui' -o watchost.exe .
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o watchost-cli.exe .
 ```
+
+修改 `watchost.manifest` 后，用 `go generate .` 更新随源码提交的 `watchost_windows_amd64.syso`。
 
 ## 验收用例
 
