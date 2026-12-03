@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"syscall"
@@ -38,7 +39,7 @@ func skipSource(root *os.Root, path string, entry fs.DirEntry) (bool, error) {
 		return false, err
 	}
 	defer file.Close()
-	allowed, err := isLocalFile(windows.Handle(file.Fd()), entry.IsDir())
+	_, allowed, err := localFileFlags(windows.Handle(file.Fd()), entry.IsDir())
 	return !allowed, err
 }
 
@@ -48,7 +49,7 @@ func openSource(root *os.Root, path string) (*os.File, error) {
 		return nil, err
 	}
 	defer file.Close()
-	allowed, err := isLocalFile(windows.Handle(file.Fd()), false)
+	flags, allowed, err := localFileFlags(windows.Handle(file.Fd()), false)
 	if err != nil {
 		return nil, err
 	}
@@ -56,11 +57,11 @@ func openSource(root *os.Root, path string) (*os.File, error) {
 		return nil, errors.New("the source is no longer a local file")
 	}
 	// Reopen the same file with read-only sharing while hashing and uploading.
-	handle, _, err := reopenFile.Call(file.Fd(), windows.GENERIC_READ, windows.FILE_SHARE_READ, windows.FILE_FLAG_OPEN_NO_RECALL)
+	handle, _, err := reopenFile.Call(file.Fd(), windows.GENERIC_READ, windows.FILE_SHARE_READ, uintptr(flags))
 	if windows.Handle(handle) == windows.InvalidHandle {
-		return nil, err
+		return nil, fmt.Errorf("reopen file with read-only sharing: %w", err)
 	}
-	allowed, err = isLocalFile(windows.Handle(handle), false)
+	_, allowed, err = localFileFlags(windows.Handle(handle), false)
 	if err == nil && !allowed {
 		err = errors.New("the source is no longer a local file")
 	}
@@ -71,16 +72,23 @@ func openSource(root *os.Root, path string) (*os.File, error) {
 	return os.NewFile(handle, path), nil
 }
 
-func isLocalFile(handle windows.Handle, directory bool) (bool, error) {
-	var info struct{ attributes, tag uint32 }
-	err := windows.GetFileInformationByHandleEx(handle, windows.FileAttributeTagInfo, (*byte)(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info)))
-	if err != nil {
-		return false, err
+func localFileFlags(handle windows.Handle, directory bool) (uint32, bool, error) {
+	var info windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(handle, &info); err != nil {
+		return 0, false, fmt.Errorf("read file attributes: %w", err)
 	}
-	if (info.attributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0) != directory || info.attributes&recallAttributes != 0 {
-		return false, nil
+	if (info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0) != directory || info.FileAttributes&recallAttributes != 0 {
+		return 0, false, nil
+	}
+	if info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT == 0 {
+		return 0, true, nil
+	}
+	var reparse struct{ attributes, tag uint32 }
+	err := windows.GetFileInformationByHandleEx(handle, windows.FileAttributeTagInfo, (*byte)(unsafe.Pointer(&reparse)), uint32(unsafe.Sizeof(reparse)))
+	if err != nil {
+		return 0, false, fmt.Errorf("read reparse tag: %w", err)
 	}
 	// Windows uses bits 12–15 to distinguish variants of the cloud reparse tag.
 	const cloudTag = 0x9000001a
-	return info.attributes&windows.FILE_ATTRIBUTE_REPARSE_POINT == 0 || info.tag&^0xf000 == cloudTag, nil
+	return windows.FILE_FLAG_OPEN_NO_RECALL, reparse.tag&^0xf000 == cloudTag && reparse.attributes&recallAttributes == 0, nil
 }
