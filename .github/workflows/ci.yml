@@ -22,7 +22,16 @@ jobs:
         with:
           go-version: stable
       - name: Run tests
-        run: go test ./...
+        run: |
+          $testOutput = go test -v ./... 2>&1
+          $testExit = $LASTEXITCODE
+          $testOutput | Write-Output
+          if ($testExit -ne 0) {
+            $failure = ($testOutput | Select-Object -Last 25) -join "`n"
+            $failure = $failure.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Host "::error::$failure"
+            exit $testExit
+          }
       - name: Build Windows executable
         run: go build -trimpath -o watchost.exe .
       - name: Check executable starts
