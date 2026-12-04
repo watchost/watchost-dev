@@ -23,7 +23,9 @@ $env:AWS_PROFILE = 'desktop-backup'
 
 ## 获取程序
 
-GitHub Actions 的 **Windows build** 每次测试通过后会上传 `watchost-windows-amd64` 构建产物，内含图形版 `watchost.exe` 和命令行版 `watchost-cli.exe`。也可以用 Go 1.26.1 或更新版本，在 Windows x64 上从源码构建。
+GitHub Releases 提供 Windows x64 压缩包。解压后双击 `watchost.exe` 打开图形界面，命令行使用 `watchost-cli.exe`。[下载最新版本](https://github.com/watchost/watchost-dev/releases/latest)
+
+也可以用 Go 1.26.1 或更新版本，在 Windows x64 上从源码构建。
 
 ```powershell
 go build -trimpath -tags gui -ldflags '-H=windowsgui' -o watchost.exe .

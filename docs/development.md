@@ -53,6 +53,17 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o watchost-cli.exe .
 
 修改 `watchost.manifest` 后，用 `go generate .` 更新随源码提交的 `watchost_windows_amd64.syso`。
 
+## 发布版本
+
+给准备发布的提交打 `v主版本.次版本.修订号` 标签并推送。以下以 `v0.2.0` 为例。
+
+```sh
+git tag -a v0.2.0 -m 'watchost v0.2.0'
+git push origin refs/tags/v0.2.0
+```
+
+标签推送会触发现有的 Windows 测试、构建和启动检查。通过后，工作流将两个 EXE 打包，生成版本说明，并自动发布到 GitHub Releases。发布失败时可在 Actions 重跑失败的任务，工作流会继续处理同一版本的草稿。
+
 ## 验收用例
 
 | 场景 | 预期结果 |

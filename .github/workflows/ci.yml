@@ -3,6 +3,7 @@ name: Windows build
 on:
   push:
     branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   pull_request:
   workflow_dispatch:
 
@@ -63,3 +64,40 @@ jobs:
             watchost.exe
             watchost-cli.exe
           if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ github.ref }}
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: watchost-windows-amd64
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null) || draft=
+          if [[ "$draft" == false ]]; then
+            echo "Release $TAG is already published"
+            exit 0
+          fi
+
+          archive="watchost-${TAG}-windows-amd64.zip"
+          [[ -s watchost.exe && -s watchost-cli.exe ]]
+          python3 -m zipfile -c "$archive" watchost.exe watchost-cli.exe
+
+          if [[ "$draft" != true ]]; then
+            gh release create "$TAG" --verify-tag --draft --generate-notes \
+              --title "watchost $TAG" \
+              --notes 'Windows 10/11 x64。解压后双击 `watchost.exe` 打开图形界面，命令行和定时任务使用 `watchost-cli.exe`。'
+          fi
+          gh release upload "$TAG" "$archive" --clobber
+          gh release edit "$TAG" --draft=false
