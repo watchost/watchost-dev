@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"github.com/watchost/watchost-dev/internal/s3sync"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -24,6 +25,7 @@ func TestSyncCommand(t *testing.T) {
 	t.Setenv("AWS_REGION", "us-east-1")
 	t.Setenv("AWS_CONFIG_FILE", filepath.Join(source, "missing-config"))
 	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", filepath.Join(source, "missing-credentials"))
+	const hashMetadata = "desktop-sync-sha256"
 	const prefix = "desktop/pc/"
 	const name = "子目录/账单 + 10%.txt"
 	const empty = "empty.txt"
@@ -151,11 +153,11 @@ func TestSyncCommand(t *testing.T) {
 	failList = false
 	lock.Unlock()
 	t.Setenv("AWS_ACCESS_KEY_ID", "ignored-key")
-	counts, code, err := syncTarget(t.Context(), syncOptions{
+	counts, code, err := s3sync.Run(t.Context(), s3sync.Options{
 		Source: source, Bucket: "backups", Prefix: prefix, Endpoint: server.URL, PathStyle: true,
 		AccessKeyID: "test-access-key", SecretAccessKey: "test-secret-key",
 	}, io.Discard)
-	if err != nil || code != 0 || counts == nil || counts.unchanged != 2 {
+	if err != nil || code != 0 || counts == nil || counts.Unchanged != 2 {
 		t.Fatalf("explicit credentials: counts = %+v, exit = %d, error = %v", counts, code, err)
 	}
 }

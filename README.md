@@ -28,8 +28,8 @@ GitHub Releases 提供 Windows x64 压缩包。解压后双击 `watchost.exe` �
 也可以用 Go 1.26.1 或更新版本，在 Windows x64 上从源码构建。
 
 ```powershell
-go build -trimpath -tags gui -ldflags '-H=windowsgui' -o watchost.exe .
-go build -trimpath -o watchost-cli.exe .
+go build -trimpath -tags gui -ldflags '-H=windowsgui' -o watchost.exe ./cmd/watchost
+go build -trimpath -o watchost-cli.exe ./cmd/watchost
 ```
 
 [同步规则、S3 权限和验收用例](docs/development.md)

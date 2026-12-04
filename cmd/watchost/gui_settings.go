@@ -2,12 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/watchost/watchost-dev/internal/s3sync"
 	"os"
 	"path/filepath"
 )
 
-func loadDesktopSettings() (string, syncOptions, error) {
-	var opts syncOptions
+func loadDesktopSettings() (string, s3sync.Options, error) {
+	var opts s3sync.Options
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return "", opts, err
@@ -18,12 +19,12 @@ func loadDesktopSettings() (string, syncOptions, error) {
 		return path, opts, err
 	}
 	if err := json.Unmarshal(data, &opts); err != nil {
-		return path, syncOptions{}, err
+		return path, s3sync.Options{}, err
 	}
 	return path, opts, nil
 }
 
-func saveDesktopSettings(path string, opts syncOptions) error {
+func saveDesktopSettings(path string, opts s3sync.Options) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err

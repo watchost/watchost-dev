@@ -11,6 +11,7 @@ import (
 
 	"github.com/tailscale/walk"
 	ui "github.com/tailscale/walk/declarative"
+	"github.com/watchost/watchost-dev/internal/s3sync"
 )
 
 const hasDesktop = true
@@ -45,14 +46,14 @@ func runDesktop() int {
 		if stop != nil {
 			return
 		}
-		opts := syncOptions{
+		opts := s3sync.Options{
 			Source: strings.TrimSpace(source.Text()), Bucket: strings.TrimSpace(bucket.Text()),
 			Prefix: strings.TrimSpace(prefix.Text()), Region: strings.TrimSpace(region.Text()),
 			Endpoint: strings.TrimSpace(endpoint.Text()), Profile: strings.TrimSpace(profile.Text()),
 			PathStyle: pathStyle.Checked(), AccessKeyID: strings.TrimSpace(accessKey.Text()),
 			SecretAccessKey: strings.TrimSpace(secretKey.Text()),
 		}
-		if err := opts.validate(); err != nil {
+		if err := opts.Validate(); err != nil {
 			status.SetText("请检查配置")
 			summary.SetText("")
 			details.SetText(err.Error())
@@ -78,7 +79,7 @@ func runDesktop() int {
 					fmt.Fprintln(&log, "无法保存配置", err)
 				}
 			}
-			counts, code, err := syncTarget(ctx, opts, &log)
+			counts, code, err := s3sync.Run(ctx, opts, &log)
 			if err != nil {
 				fmt.Fprintln(&log, err)
 			}
@@ -103,7 +104,7 @@ func runDesktop() int {
 					status.SetText("同步未完成")
 				}
 				if counts != nil {
-					summary.SetText(fmt.Sprintf("已上传 %d    未变化 %d    已跳过 %d    失败 %d", counts.uploaded, counts.unchanged, counts.skipped, counts.failed))
+					summary.SetText(fmt.Sprintf("已上传 %d    未变化 %d    已跳过 %d    失败 %d", counts.Uploaded, counts.Unchanged, counts.Skipped, counts.Failed))
 				}
 				output := log.buffer.String()
 				if log.truncated {

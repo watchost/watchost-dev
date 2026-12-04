@@ -35,9 +35,9 @@ jobs:
           }
       - name: Build Windows executables
         run: |
-          go build -trimpath -tags gui -ldflags '-H=windowsgui' -o watchost.exe .
+          go build -trimpath -tags gui -ldflags '-H=windowsgui' -o watchost.exe ./cmd/watchost
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go build -trimpath -o watchost-cli.exe .
+          go build -trimpath -o watchost-cli.exe ./cmd/watchost
       - name: Check CLI starts
         run: .\watchost-cli.exe sync --help
       - name: Check GUI opens and closes

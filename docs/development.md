@@ -1,5 +1,11 @@
 # 开发文档
 
+## 源码目录
+
+- `cmd/watchost` 包含程序入口、命令行、Windows 图形界面、本地设置及 EXE 清单。
+- `internal/s3sync` 包含两个入口共用的同步逻辑，包括配置校验、Windows 文件读取、对象比较和上传。
+- `.github/workflows` 包含 Windows 测试、构建和版本发布流程。
+
 ## 首版行为
 
 - 默认使用 Windows Known Folder API 获取当前用户实际使用的桌面目录，兼容桌面重定向。`--source` 可指定另一个本地目录。
@@ -47,11 +53,11 @@
 GitHub Actions 在推送 `main`、提交拉取请求或手动触发时运行 Windows 测试，构建 x64 的图形版和命令行版，并验证图形窗口能够打开和关闭。下列命令可从 Linux 交叉编译。
 
 ```sh
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -tags gui -ldflags '-H=windowsgui' -o watchost.exe .
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o watchost-cli.exe .
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -tags gui -ldflags '-H=windowsgui' -o watchost.exe ./cmd/watchost
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o watchost-cli.exe ./cmd/watchost
 ```
 
-修改 `watchost.manifest` 后，用 `go generate .` 更新随源码提交的 `watchost_windows_amd64.syso`。
+修改 `cmd/watchost/watchost.manifest` 后，在仓库根目录运行 `go generate ./cmd/watchost`，更新同目录下随源码提交的 `watchost_windows_amd64.syso`。
 
 ## 发布版本
 

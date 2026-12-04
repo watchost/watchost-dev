@@ -1,4 +1,4 @@
-package main
+package s3sync
 
 import (
 	"context"
@@ -22,8 +22,9 @@ import (
 
 const hashMetadata = "desktop-sync-sha256"
 
-type syncCounts struct {
-	uploaded, unchanged, skipped, failed int
+// Counts summarizes the outcome of a sync.
+type Counts struct {
+	Uploaded, Unchanged, Skipped, Failed int
 }
 
 type cancellableReader struct {
@@ -38,8 +39,8 @@ func (reader cancellableReader) Read(buffer []byte) (int, error) {
 	return reader.Reader.Read(buffer)
 }
 
-func syncFiles(ctx context.Context, client *s3.Client, root *os.Root, bucket, prefix string, log io.Writer) (syncCounts, error) {
-	var counts syncCounts
+func syncFiles(ctx context.Context, client *s3.Client, root *os.Root, bucket, prefix string, log io.Writer) (Counts, error) {
+	var counts Counts
 	remote, err := listRemote(ctx, client, bucket, prefix)
 	if err != nil {
 		return counts, fmt.Errorf("list objects: %w", err)
@@ -52,7 +53,7 @@ func syncFiles(ctx context.Context, client *s3.Client, root *os.Root, bucket, pr
 			return ctx.Err()
 		}
 		if walkErr != nil {
-			counts.failed++
+			counts.Failed++
 			fmt.Fprintf(log, "%q: %v\n", relative, walkErr)
 			return nil
 		}
@@ -63,7 +64,7 @@ func syncFiles(ctx context.Context, client *s3.Client, root *os.Root, bucket, pr
 		path := filepath.FromSlash(relative)
 		skip, err := skipSource(root, path, entry)
 		if err != nil {
-			counts.failed++
+			counts.Failed++
 			fmt.Fprintf(log, "%q: %v\n", relative, err)
 			if entry.IsDir() {
 				return fs.SkipDir
@@ -71,7 +72,7 @@ func syncFiles(ctx context.Context, client *s3.Client, root *os.Root, bucket, pr
 			return nil
 		}
 		if skip {
-			counts.skipped++
+			counts.Skipped++
 			fmt.Fprintf(log, "Skipped %q\n", relative)
 			if entry.IsDir() {
 				return fs.SkipDir
@@ -86,12 +87,12 @@ func syncFiles(ctx context.Context, client *s3.Client, root *os.Root, bucket, pr
 		uploaded, err := syncFile(ctx, client, uploader, root, path, bucket, key, remoteSize, exists)
 		switch {
 		case err != nil:
-			counts.failed++
+			counts.Failed++
 			fmt.Fprintf(log, "%q: %v\n", relative, err)
 		case uploaded:
-			counts.uploaded++
+			counts.Uploaded++
 		default:
-			counts.unchanged++
+			counts.Unchanged++
 		}
 		return ctx.Err()
 	})

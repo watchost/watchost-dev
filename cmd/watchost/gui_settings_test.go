@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/watchost/watchost-dev/internal/s3sync"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,11 +11,11 @@ import (
 
 func TestDesktopSettingsOmitCredentials(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "watchost", "settings.json")
-	settings := syncOptions{Bucket: "old-bucket"}
+	settings := s3sync.Options{Bucket: "old-bucket"}
 	if err := saveDesktopSettings(path, settings); err != nil {
 		t.Fatal(err)
 	}
-	settings = syncOptions{Bucket: "backups", Prefix: "desktop/pc", Profile: "test", PathStyle: true, AccessKeyID: "key-id", SecretAccessKey: "secret-key"}
+	settings = s3sync.Options{Bucket: "backups", Prefix: "desktop/pc", Profile: "test", PathStyle: true, AccessKeyID: "key-id", SecretAccessKey: "secret-key"}
 	if err := saveDesktopSettings(path, settings); err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +23,7 @@ func TestDesktopSettingsOmitCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var stored syncOptions
+	var stored s3sync.Options
 	if err := json.Unmarshal(data, &stored); err != nil {
 		t.Fatal(err)
 	}
